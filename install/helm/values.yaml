@@ -1,0 +1,197 @@
+# --------------------------------------------------------------------------------------
+#
+# Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+#
+# Choreo Labs licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#
+# --------------------------------------------------------------------------------------
+
+
+cloud:
+  deployment:
+    cds:
+      containerPort: 8900
+      # The port of the endpoints only the Identity Server calls. The service exposes it, the ingress does not.
+      syncPort: 8901
+      config:
+        env: "dev"
+        logLevel: "DEBUG" # Log level: "INFO", "WARN", "ERROR", "DEBUG"
+        logFormat: "text" # Record format on the console for the application log and the access log: "text", "json"
+        auth:
+          corsAllowedOrigins: []
+        addr:
+          # 0.0.0.0, so the probes and the service reach the pod.
+          host: "0.0.0.0"
+        sync:
+          # Require a client certificate on the sync port that tls.client_trust_store verifies.
+          requireClientCert: false
+        cleanup:
+          cookie:
+            enabled: true
+            interval: 86400    # in seconds (24 hours)
+            batch_size: 500
+        shutdown:
+          # Bounds the whole graceful shutdown of the application. Keep it below
+          # terminationGracePeriodSeconds.
+          gracePeriodSeconds: 25
+        datasource:
+          type: "postgres"
+          hostname: "localhost"
+          port: 5432
+          name: "cds_db"
+          sslmode: require
+          # Connection pool bounds for one pod.
+          postgres:
+            maxOpenConns: 100
+            maxIdleConns: 25
+            connMaxLifetimeSeconds: 1800
+            connMaxIdleTimeSeconds: 300
+            # Bounds one connection attempt, the startup handshake included,
+            # and the check that runs when the pool opens.
+            connectTimeoutSeconds: 10
+
+        # In-memory caches, one set in each pod. Keep the TTLs short with more than one replica: a change
+        # takes up to the TTL of its cache to reach the other pods.
+        cache:
+          enabled: true
+          type: "inmemory"
+          caches:
+            profile_schema:
+              ttl_seconds: 30
+            unification_rules:
+              ttl_seconds: 30
+            organization_refs:
+              ttl_seconds: 300
+            cors_origins:
+              ttl_seconds: 30
+
+        serverUrl : "http://localhost:8900"
+
+        applicationIdentifierType: "app_id" # Application identifier mode: "app_id" (default) or "client_id"
+
+        organizationManagement:
+          enabled: true
+
+        # Service credentials are on when secrets.serviceCredentialsEncryptionKey is set.
+        idp:
+          type: "wso2is"
+          serviceCredentials:
+            # "bearer_token" (default) or "client_secret_basic".
+            introspectionAuth: "bearer_token"
+
+        identityServer:
+          host: localhost
+          port: ""
+          ADUISHostname : "identity-server"
+          cookieDomain: "localhost"
+          introspectionEndpoint: "/oauth2/introspect"
+          tokenEndpoint: "/oauth2/token"
+          jwksEndpoint: "/oauth2/jwks"
+          isSystemAppGrantEnabled: true
+
+        message_queue:
+          type: "memory" # Options: "activemq", "memory"
+          broker:
+            addr: "localhost"
+            profile_queue_name: "/queue/cds-profile-unification"
+            schema_sync_queue_name: "/queue/cds-schema-sync"
+
+        identityResolution:
+          # Let a unification rule carry its own match_strength and mismatch_strength rather
+          # than taking the values derived from its attribute_type. Off until operators have
+          # a way to preview what a change would do to existing profiles.
+          allowEvidenceStrengthOverride: false
+          # Tolerant matching, server-wide. On by default, so fuzzy rules can be created
+          # and the Console's tolerant matching controls work. Set it to false to keep
+          # unification exact; while it is off new fuzzy rules are refused and any already
+          # stored are evaluated as exact.
+          fuzzyMatchingEnabled: true
+          # How many queued profiles each pod unifies at the same time.
+          unificationWorkers: 5
+
+      tls:
+        mtls_enabled: false
+        cert_dir : "/app/repository/certs"
+        server_cert: "client.cer"
+        server_key: "client-key.pem"
+        client_cert: "wso2carbontls.cer"
+        trust_store: "truststore.pem"
+        # The client certificates the sync port accepts, when config.sync.requireClientCert is true.
+        client_trust_store: "client_trust_store.pem"
+
+      secrets:
+        authServerClientId: "" # Add the auth server client ID
+        authServerClientSecret: "" # Add the auth server client secret
+        authServerAdminUsername: "" # Add the auth server admin username
+        authServerAdminPassword: "" # Add the auth server admin password
+        databaseUsername: "" # Add the database admin username
+        databasePassword: "" # Add the database admin password
+        introspectionClientId: ""
+        introspectionClientSecret: "" # Add the introspection client secret
+        # openssl rand -base64 32. Leave empty to turn service credentials off. Do not change it.
+        serviceCredentialsEncryptionKey: ""
+        activemqBrokerUsername: "" # Add the ActiveMQ broker username
+        activemqBrokerPassword: "" # Add the ActiveMQ broker password
+      replicas: 2
+      progressDeadlineSeconds: 300
+      minReadySeconds: 30
+      # The outer limit Kubernetes allows a pod to stop in. Keep it above
+      # config.shutdown.gracePeriodSeconds, so the application has time to
+      # finish and exit before SIGKILL.
+      terminationGracePeriodSeconds: 30
+      strategy:
+        rollingUpdate:
+          maxSurge: 1
+          maxUnavailable: 0
+      dockerRegistry: ""
+      imageName: ""
+      # The image is pulled by digest when it is set, and by tag otherwise.
+      digest: ""
+      tag: ""
+      livenessProbe:
+        initialDelaySeconds: 20
+        periodSeconds: 10
+      readinessProbe:
+        initialDelaySeconds: 20
+        periodSeconds: 10
+        # The readiness query runs under the context of the probe request, so
+        # this is its only bound. Kubernetes defaults it to one second.
+        timeoutSeconds: 5
+      imagePullPolicy: Always
+      # The AppArmor profile of the container. Leave it empty on nodes without AppArmor, which reject the pod.
+      appArmorProfile: "RuntimeDefault"
+      resources:
+        requests:
+          memory: 256Mi
+          cpu: 250m
+        limits:
+          memory: 256Mi
+          cpu: 250m
+      hpa:
+        maxReplicas: 3
+        averageUtilizationCPU: 75
+        averageUtilizationMemory: 75
+
+  service:
+    name: cds-service
+    port: 8900
+    syncPort: 8901
+  ingress:
+    ratelimit:
+      cds:
+        zoneName: "customerDataService"
+        burstLimit: 50
+    hostName: "cds.local.com"
+    ingressClassName: "nginx"

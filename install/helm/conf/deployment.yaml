@@ -1,0 +1,221 @@
+# --------------------------------------------------------------------------------------
+#
+# Copyright (c) 2026, Choreo Labs LLC. (https://choreolabs.com).
+#
+# Choreo Labs licenses this file to you under the Apache License,
+# Version 2.0 (the "License"); you may not use this file except
+# in compliance with the License.
+# You may obtain a copy of the License at
+#
+# http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing,
+# software distributed under the License is distributed on an
+# "AS IS" BASIS, WITHOUT WARRANTIES OR CONDITIONS OF ANY
+# KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations
+# under the License.
+#
+# --------------------------------------------------------------------------------------
+
+env: {{ .Values.cloud.deployment.cds.config.env }}
+
+log:
+  outputs:
+    console:
+      format: {{ .Values.cloud.deployment.cds.config.logFormat | default "text" }} # "text", "json"
+  app:
+    level: {{ .Values.cloud.deployment.cds.config.logLevel }} # "INFO", "WARN", "ERROR", "DEBUG"
+
+auth:
+  cors_allowed_origins:
+  {{- range .Values.cloud.deployment.cds.config.auth.corsAllowedOrigins }}
+  - {{ . | quote }}
+  {{- end }}
+
+addr:
+  host: {{ .Values.cloud.deployment.cds.config.addr.host }}
+  port: {{ .Values.cloud.deployment.cds.containerPort }}
+
+# The endpoints only the Identity Server calls, on a port of their own. The service exposes it, the ingress
+# does not. Point [customer_data_service] sync_url of the Identity Server at this port.
+sync:
+  addr:
+    host: {{ .Values.cloud.deployment.cds.config.addr.host }}
+    port: {{ .Values.cloud.deployment.cds.syncPort }}
+  require_client_cert: {{ .Values.cloud.deployment.cds.config.sync.requireClientCert }}
+  client_trust_store: {{ .Values.cloud.deployment.cds.tls.client_trust_store | quote }}
+
+server_url: {{ .Values.cloud.deployment.cds.config.serverUrl | quote }}
+
+application_identifier_type: {{ .Values.cloud.deployment.cds.config.applicationIdentifierType | quote }}
+
+organization_management:
+  enabled: {{ .Values.cloud.deployment.cds.config.organizationManagement.enabled }}
+
+idp:
+  type: {{ .Values.cloud.deployment.cds.config.idp.type | default "wso2is" | quote }}
+  service_credentials:
+    encryption_key: "${SERVICE_CREDENTIALS_ENCRYPTION_KEY}"
+    introspection_auth: {{ .Values.cloud.deployment.cds.config.idp.serviceCredentials.introspectionAuth | default "bearer_token" | quote }}
+
+auth_server:
+  host: {{ .Values.cloud.deployment.cds.config.identityServer.host }}
+  port : {{ .Values.cloud.deployment.cds.config.identityServer.port }}
+  adu_is_hostname: {{ .Values.cloud.deployment.cds.config.identityServer.ADUISHostname }}
+  cookieDomain: {{ .Values.cloud.deployment.cds.config.identityServer.cookieDomain }}
+  introspectionEndpoint: {{ .Values.cloud.deployment.cds.config.identityServer.introspectionEndpoint }}
+  tokenEndpoint: {{ .Values.cloud.deployment.cds.config.identityServer.tokenEndpoint }}
+  jwksEndpoint: {{ .Values.cloud.deployment.cds.config.identityServer.jwksEndpoint | default "/oauth2/jwks" }}
+  client_id: "${AUTH_SERVER_CLIENT_ID}"
+  client_secret: "${AUTH_SERVER_CLIENT_SECRET}"
+  admin_username: "${AUTH_SERVER_ADMIN_USERNAME}"
+  admin_password: "${AUTH_SERVER_ADMIN_PASSWORD}"
+  introspection_client_id: "${INTROSPECTION_CLIENT_ID}"
+  introspection_client_secret: "${INTROSPECTION_CLIENT_SECRET}"
+  isSystemAppGrantEnabled: {{ .Values.cloud.deployment.cds.config.identityServer.isSystemAppGrantEnabled }}
+  required_scopes:
+    profile:create:
+      - "internal_cds_profile_create"
+    profile:update:
+      - "internal_cds_profile_update"
+    profile:view:
+      - "internal_cds_profile_view"
+    profile:delete:
+      - "internal_cds_profile_delete"
+    profile:link:
+      - "internal_cds_profile_link"
+    profile_consent:view:
+      - "internal_cds_profile_consent_view"
+    profile_consent:update:
+      - "internal_cds_profile_consent_update"
+
+    unification_rules:view:
+      - "internal_cds_unification_rule_view"
+    unification_rules:create:
+      - "internal_cds_unification_rule_create"
+    unification_rules:update:
+      - "internal_cds_unification_rule_update"
+    unification_rules:delete:
+      - "internal_cds_unification_rule_delete"
+    unification_rules:share_view:
+      - "internal_cds_unification_rule_share_view"
+    unification_rules:share_update:
+      - "internal_cds_unification_rule_share_update"
+
+    profile_schema:view:
+      - "internal_cds_profile_schema_view"
+    profile_schema:create:
+      - "internal_cds_profile_schema_create"
+    profile_schema:update:
+      - "internal_cds_profile_schema_update"
+    profile_schema:delete:
+      - "internal_cds_profile_schema_delete"
+    profile_schema:share_view:
+      - "internal_cds_profile_schema_share_view"
+    profile_schema:share_update:
+      - "internal_cds_profile_schema_share_update"
+
+    admin_config:view:
+      - "internal_cds_admin_config_view"
+    admin_config:update:
+      - "internal_cds_admin_config_update"
+    organization:view:
+      - "internal_cds_organization_view"
+    organization:update:
+      - "internal_cds_organization_update"
+
+    consent_category:view:
+      - "internal_cds_consent_category_view"
+    consent_category:create:
+      - "internal_cds_consent_category_create"
+    consent_category:update:
+      - "internal_cds_consent_category_update"
+    consent_category:delete:
+      - "internal_cds_consent_category_delete"
+    identity_resolution:view:
+      - "internal_cds_identity_resolution_view"
+    identity_resolution:update:
+      - "internal_cds_identity_resolution_update"
+
+    org:profile:create:
+      - "internal_org_cds_profile_create"
+    org:profile:update:
+      - "internal_org_cds_profile_update"
+    org:profile:view:
+      - "internal_org_cds_profile_view"
+    org:profile:delete:
+      - "internal_org_cds_profile_delete"
+    org:profile:link:
+      - "internal_org_cds_profile_link"
+    org:profile_consent:view:
+      - "internal_org_cds_profile_consent_view"
+    org:profile_consent:update:
+      - "internal_org_cds_profile_consent_update"
+
+    org:unification_rules:view:
+      - "internal_org_cds_unification_rule_view"
+
+    org:profile_schema:view:
+      - "internal_org_cds_profile_schema_view"
+
+    org:admin_config:view:
+      - "internal_org_cds_admin_config_view"
+
+    org:consent_category:view:
+      - "internal_org_cds_consent_category_view"
+
+    org:identity_resolution:view:
+      - "internal_org_cds_identity_resolution_view"
+    org:identity_resolution:update:
+      - "internal_org_cds_identity_resolution_update"
+
+cleanup:
+  cookie:
+    enabled: {{ .Values.cloud.deployment.cds.config.cleanup.cookie.enabled }}
+    interval: {{ .Values.cloud.deployment.cds.config.cleanup.cookie.interval }}
+    batch_size: {{ .Values.cloud.deployment.cds.config.cleanup.cookie.batch_size }}
+
+shutdown:
+  grace_period_seconds: {{ .Values.cloud.deployment.cds.config.shutdown.gracePeriodSeconds }}
+
+datasource:
+  type: {{ .Values.cloud.deployment.cds.config.datasource.type }}
+  hostname: {{ .Values.cloud.deployment.cds.config.datasource.hostname }}
+  port: {{ .Values.cloud.deployment.cds.config.datasource.port }}
+  username: "${DB_USERNAME}"
+  password: "${DB_PASSWORD}"
+  name: {{ .Values.cloud.deployment.cds.config.datasource.name | quote }}
+  sslmode: {{ .Values.cloud.deployment.cds.config.datasource.sslmode | quote }}
+  postgres:
+    max_open_conns: {{ .Values.cloud.deployment.cds.config.datasource.postgres.maxOpenConns }}
+    max_idle_conns: {{ .Values.cloud.deployment.cds.config.datasource.postgres.maxIdleConns }}
+    conn_max_lifetime_seconds: {{ .Values.cloud.deployment.cds.config.datasource.postgres.connMaxLifetimeSeconds }}
+    conn_max_idle_time_seconds: {{ .Values.cloud.deployment.cds.config.datasource.postgres.connMaxIdleTimeSeconds }}
+    connect_timeout_seconds: {{ .Values.cloud.deployment.cds.config.datasource.postgres.connectTimeoutSeconds }}
+
+tls:
+  mtls_enabled: {{ .Values.cloud.deployment.cds.tls.mtls_enabled }}
+  cert_dir: "{{ .Values.cloud.deployment.cds.tls.cert_dir }}"
+  server_cert: "{{ .Values.cloud.deployment.cds.tls.server_cert }}"
+  server_key: "{{ .Values.cloud.deployment.cds.tls.server_key }}"
+  client_cert: "{{ .Values.cloud.deployment.cds.tls.client_cert }}"
+  trust_store: "{{ .Values.cloud.deployment.cds.tls.trust_store }}"
+
+# In-memory caches, one set in each pod. A change takes up to the TTL of its cache to reach the other pods.
+cache:
+  {{- toYaml .Values.cloud.deployment.cds.config.cache | nindent 2 }}
+
+message_queue:
+  type: {{ .Values.cloud.deployment.cds.config.message_queue.type }}
+  broker:
+    addr: {{ .Values.cloud.deployment.cds.config.message_queue.broker.addr }}
+    username: "${ACTIVE_MQ_USERNAME}"
+    password: "${ACTIVE_MQ_PASSWORD}"
+    profile_queue_name: {{ .Values.cloud.deployment.cds.config.message_queue.broker.profile_queue_name }}
+    schema_sync_queue_name: {{ .Values.cloud.deployment.cds.config.message_queue.broker.schema_sync_queue_name }}
+
+identity_resolution:
+  allow_evidence_strength_override: {{ .Values.cloud.deployment.cds.config.identityResolution.allowEvidenceStrengthOverride }}
+  fuzzy_matching_enabled: {{ .Values.cloud.deployment.cds.config.identityResolution.fuzzyMatchingEnabled }}
+  unification_workers: {{ .Values.cloud.deployment.cds.config.identityResolution.unificationWorkers }}
