@@ -21,7 +21,10 @@ ARG RUNTIME_BASE=alpine:latest
 # -------------------------
 # Stage 1: Builder
 # -------------------------
-FROM ${GO_BASE} AS builder
+FROM --platform=$BUILDPLATFORM ${GO_BASE} AS builder
+
+ARG TARGETOS
+ARG TARGETARCH
 
 # Install zip (Debian-based images)
 RUN apt-get update && apt-get install -y zip && rm -rf /var/lib/apt/lists/*
@@ -29,10 +32,13 @@ RUN apt-get update && apt-get install -y zip && rm -rf /var/lib/apt/lists/*
 # Build environment
 ENV GO111MODULE=on \
     CGO_ENABLED=0 \
-    GOOS=linux \
-    GOARCH=amd64
+    GOOS=${TARGETOS} \
+    GOARCH=${TARGETARCH}
 
 WORKDIR /app
+
+COPY go.mod go.sum ./
+RUN go mod download
 
 # Copy source
 COPY . .
@@ -41,6 +47,11 @@ COPY . .
 RUN test -f Makefile || (echo "ERROR: Makefile not found!" && exit 1) && \
     make build && \
     test -f target/.build/cds || (echo "ERROR: Build output target/.build/cds not found!" && exit 1)
+
+# Listen on all interfaces; fails the build unless both addresses change.
+RUN sed -i -E 's/^(  |    )host: 127\.0\.0\.1$/\1host: 0.0.0.0/' config/repository/conf/deployment.yaml && \
+    test "$(grep -cE '^ +host: 0\.0\.0\.0$' config/repository/conf/deployment.yaml)" -eq 2 || \
+    (echo "ERROR: Expected exactly two hosts, addr.host and sync.addr.host, at 0.0.0.0 in deployment.yaml!" && exit 1)
 
 # -------------------------
 # Stage 2: Runtime
@@ -72,6 +83,6 @@ RUN chown -R 10001:10001 /app && \
 # Switch to non-root (UID/GID 10001)
 USER 10001:10001
 
-EXPOSE 8900
+EXPOSE 8900 8901
 
 CMD ["./cds"]
