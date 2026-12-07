@@ -170,8 +170,9 @@ cloud:
         # this is its only bound. Kubernetes defaults it to one second.
         timeoutSeconds: 5
       imagePullPolicy: Always
-      # The AppArmor profile of the container. Leave it empty on nodes without AppArmor, which reject the pod.
-      appArmorProfile: "RuntimeDefault"
+      # The AppArmor profile of the container, such as "RuntimeDefault". Set it only when every node runs
+      # AppArmor: a node without it rejects the pod, and the deployment keeps creating new ones.
+      appArmorProfile: ""
       resources:
         requests:
           memory: 256Mi

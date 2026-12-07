@@ -43,8 +43,8 @@ helm install cds ./install/helm --namespace cds --create-namespace \
 Set the credentials under `cloud.deployment.cds.secrets` from a values file that is kept out of version
 control, rather than with `--set`.
 
-On nodes without AppArmor, such as a local k3s cluster, set `cloud.deployment.cds.appArmorProfile` to `""`.
-Otherwise the kubelet rejects the pods.
+The chart sets no AppArmor profile. When every node runs AppArmor, set `cloud.deployment.cds.appArmorProfile`
+to `RuntimeDefault`. A node without AppArmor rejects such a pod, and the deployment keeps creating new ones.
 
 ## Sync port
 
@@ -62,5 +62,5 @@ sync_url = "https://cds-service.<namespace>.svc:8901"
 
 ```bash
 helm lint install/helm
-helm template cds install/helm --set cloud.deployment.cds.tag=<tag>
+helm template cds install/helm --set cloud.deployment.cds.imageName=<image> --set cloud.deployment.cds.tag=<tag>
 ```

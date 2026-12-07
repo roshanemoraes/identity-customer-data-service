@@ -45,6 +45,7 @@ spec:
         app: cds
       annotations:
         checksum.cds.conf: {{ include (print $.Template.BasePath "/config-map.yaml") . | sha256sum }}
+        checksum.cds.secret: {{ include (print $.Template.BasePath "/secret.yaml") . | sha256sum }}
     spec:
       terminationGracePeriodSeconds: {{ .Values.cloud.deployment.cds.terminationGracePeriodSeconds }}
       automountServiceAccountToken: false
@@ -72,7 +73,7 @@ spec:
       containers:
         - name: cds
           {{- $cds := .Values.cloud.deployment.cds }}
-          {{- $repository := $cds.imageName }}
+          {{- $repository := required "Set cloud.deployment.cds.imageName" $cds.imageName }}
           {{- if $cds.dockerRegistry }}
           {{- $repository = printf "%s/%s" $cds.dockerRegistry $cds.imageName }}
           {{- end }}
