@@ -18,17 +18,20 @@
 #
 # --------------------------------------------------------------------------------------
 
+
 name: Helm Chart Releaser
 
 on:
-  # Releases the chart when a change to it reaches main. Chart.yaml is left out, because the release
-  # itself pushes the next chart version there.
+  # Releases the chart when a change to it reaches main. The commit the release itself pushes to raise the
+  # chart version is skipped in the release job's condition.
   push:
     branches: [ main ]
     paths:
       - 'install/helm/conf/**'
       - 'install/helm/templates/**'
       - 'install/helm/values.yaml'
+      - 'install/helm/Chart.yaml'
+      - 'install/helm/.helmignore'
 
   # Allows to run this workflow manually from the Actions tab.
   workflow_dispatch:
@@ -41,7 +44,10 @@ concurrency:
 
 jobs:
   helm-chart-releaser:
+    if: github.event_name != 'push' || !startsWith(github.event.head_commit.message, 'Update Chart version to - ')
     runs-on: ubuntu-latest
+    outputs:
+      chart-version: ${{steps.release-builder.outputs.CURRENT_TAG_VERSION}}
 
     steps:
       # Checks out the tip of main, rather than the commit that started the run, so a run queued behind
@@ -59,6 +65,13 @@ jobs:
           GITHUB_BOT_EMAIL: ${{secrets.IAM_CLOUD_BOT_EMAIL}}
         run: bash .github/workflows/utils/helm-release-builder.sh "$GITHUB_BOT_NAME" "$GITHUB_BOT_EMAIL" "$GITHUB_WORKSPACE"
 
+  # A separate job, so that a failed update can be rerun on its own, with the version the release job
+  # released, without releasing the chart again.
+  update-dev-environments:
+    needs: helm-chart-releaser
+    runs-on: ubuntu-latest
+
+    steps:
       # Checks out the deployment pipeline repository, to move the dev environments to the new release.
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
@@ -72,17 +85,18 @@ jobs:
       # there.
       - name: Update the helm chart version in the dev environments
         env:
-          CHART_VERSION: ${{steps.release-builder.outputs.CURRENT_TAG_VERSION}}
+          CHART_VERSION: ${{needs.helm-chart-releaser.outputs.chart-version}}
           GITHUB_BOT_NAME: ${{secrets.IAM_CLOUD_BOT_USERNAME}}
           GITHUB_BOT_EMAIL: ${{secrets.IAM_CLOUD_BOT_EMAIL}}
         working-directory: asgardeo-deployment-pipeline
         run: |
           set -e
           if [ -z "$CHART_VERSION" ]; then
-            echo "::error::The release step did not report the released chart version. The dev environments are not updated."
+            echo "::error::The release job did not report the released chart version. The dev environments are not updated."
             exit 1
           fi
           HELM_TAG=v${CHART_VERSION}-helm
+          HELM_TAG_RE=${HELM_TAG//./\\.}
           git config user.name "$GITHUB_BOT_NAME"
           git config user.email "$GITHUB_BOT_EMAIL"
           VARIABLES_FILE=cd-pipelines/customer-data-service/dev-setup-variables.yaml
@@ -93,16 +107,24 @@ jobs:
             git fetch -q --depth 1 origin "+refs/heads/$BRANCH:refs/remotes/origin/$BRANCH"
             git checkout -q -B "$BRANCH" "origin/$BRANCH"
 
-            if ! grep -qE '^[[:space:]]*name:[[:space:]]*wso2/identity-customer-data-service[[:space:]]*$' "$DEPLOY_FILE"; then
-              echo "::notice::$BRANCH does not take the helm chart from this repository. It stays on its pinned chart."
-              continue
-            fi
-
             # Retry on a rejected push, in case the CDS CI pipeline pushed to the branch in the meantime.
             for ATTEMPT in 1 2 3; do
               git reset -q --hard "origin/$BRANCH"
-              sed -i -E "s|(ref:[[:space:]]*refs/tags/)v[^[:space:]]*-helm|\1${HELM_TAG}|" "$DEPLOY_FILE"
-              sed -i -E "s|^([[:space:]]*HELM_CHART_VERSION:).*|\1 '${HELM_TAG}'|" "$VARIABLES_FILE"
+
+              # Checked on every attempt, as a push in the meantime can change the chart source.
+              if ! grep -qE "^[[:space:]]*name:[[:space:]]*[\"']?wso2/identity-customer-data-service[\"']?[[:space:]]*$" "$DEPLOY_FILE"; then
+                echo "::notice::$BRANCH does not take the helm chart from this repository. It stays on its pinned chart."
+                continue 2
+              fi
+
+              sed -i -E "s#(ref:[[:space:]]*[\"']?refs/tags/)v[^[:space:]\"']*-helm#\1${HELM_TAG}#" "$DEPLOY_FILE"
+              sed -i -E "s#^([[:space:]]*HELM_CHART_VERSION:).*#\1 '${HELM_TAG}'#" "$VARIABLES_FILE"
+              if ! grep -qE "ref:[[:space:]]*[\"']?refs/tags/${HELM_TAG_RE}[\"']?[[:space:]]*$" "$DEPLOY_FILE" ||
+                 ! grep -qE "^[[:space:]]*HELM_CHART_VERSION:[[:space:]]*'${HELM_TAG_RE}'[[:space:]]*$" "$VARIABLES_FILE"; then
+                echo "::error::Could not set the chart ref in $DEPLOY_FILE and HELM_CHART_VERSION in $VARIABLES_FILE to $HELM_TAG on $BRANCH."
+                exit 1
+              fi
+
               git add "$DEPLOY_FILE" "$VARIABLES_FILE"
               if git diff --cached --quiet; then
                 echo "$BRANCH is already on $HELM_TAG."

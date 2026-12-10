@@ -64,6 +64,12 @@ git -C "${WORK_DIR}" config user.email "${GIT_EMAIL}"
 git -C "${WORK_DIR}" config user.name "${GIT_USERNAME}"
 git -C "${WORK_DIR}" pull
 
+MAIN_VERSION=$(sed -n -E 's/^version:[[:space:]]*"?([^"[:space:]]+)"?[[:space:]]*$/\1/p' "${CHART_YAML}")
+if [ "${MAIN_VERSION}" != "${TAG_VERSION}" ]; then
+  echo "The chart version on main is already ${MAIN_VERSION}. It is not raised to ${NEW_TAG_VERSION}."
+  exit 0
+fi
+
 sed -i -E "s/^version:[[:space:]]*\"?${TAG_VERSION//./\\.}\"?[[:space:]]*$/version: ${NEW_TAG_VERSION}/" "${CHART_YAML}"
 git -C "${WORK_DIR}" add "${CHART_YAML}"
 git -C "${WORK_DIR}" commit -m "Update Chart version to - v${NEW_TAG_VERSION}"

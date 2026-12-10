@@ -49,8 +49,10 @@ Two settings are off by default:
 - `cloud.deployment.cds.config.identityServer.isSystemAppGrantEnabled`, which fetches tokens with the system
   application grant, from the host `ADUISHostname` sets. A standard Identity Server does not support the grant.
 - `cloud.ingress.ratelimit.enabled`, a rate limit set with an NGINX `configuration-snippet` annotation. The
-  ingress-nginx controller rejects snippet annotations unless `allow-snippet-annotations` is on, and the
-  `limit_req` zone it names has to be defined in the controller configuration.
+  ingress-nginx controller rejects snippet annotations unless `allow-snippet-annotations` is on. The
+  annotation uses the `limit_req` zone that `cloud.ingress.ratelimit.cds.zoneName` names, `customerDataService`
+  by default, and the chart does not create it. Define it in the controller's `http-snippet`, with the size
+  and rate for your deployment, for example `limit_req_zone $binary_remote_addr zone=customerDataService:10m rate=250r/s;`.
 
 The chart sets no AppArmor profile. When every node runs AppArmor, set `cloud.deployment.cds.appArmorProfile`
 to `RuntimeDefault`. A node without AppArmor rejects such a pod, and the deployment keeps creating new ones.
