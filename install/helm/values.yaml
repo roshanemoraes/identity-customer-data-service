@@ -26,8 +26,8 @@ cloud:
       # The port of the endpoints only the Identity Server calls. The service exposes it, the ingress does not.
       syncPort: 8901
       config:
-        env: "dev"
-        logLevel: "DEBUG" # Log level: "INFO", "WARN", "ERROR", "DEBUG"
+        env: "prod"
+        logLevel: "INFO" # Log level: "INFO", "WARN", "ERROR", "DEBUG"
         logFormat: "text" # Record format on the console for the application log and the access log: "text", "json"
         auth:
           corsAllowedOrigins: []
@@ -77,7 +77,8 @@ cloud:
             cors_origins:
               ttl_seconds: 30
 
-        serverUrl : "http://localhost:8900"
+        # The public base URL of CDD, used in Location headers. Empty means https://<cloud.ingress.hostName>.
+        serverUrl: ""
 
         applicationIdentifierType: "app_id" # Application identifier mode: "app_id" (default) or "client_id"
 
@@ -94,12 +95,12 @@ cloud:
         identityServer:
           host: localhost
           port: ""
-          ADUISHostname : "identity-server"
           cookieDomain: "localhost"
           introspectionEndpoint: "/oauth2/introspect"
           tokenEndpoint: "/oauth2/token"
           jwksEndpoint: "/oauth2/jwks"
-          isSystemAppGrantEnabled: true
+          isSystemAppGrantEnabled: false
+          ADUISHostname: ""
 
         message_queue:
           type: "memory" # Options: "activemq", "memory"
@@ -156,7 +157,7 @@ cloud:
           maxSurge: 1
           maxUnavailable: 0
       dockerRegistry: ""
-      imageName: ""
+      imageName: "wso2/customer-data-directory"
       # The image is pulled by digest when it is set, and by tag otherwise.
       digest: ""
       tag: ""
@@ -190,9 +191,14 @@ cloud:
     port: 8900
     syncPort: 8901
   ingress:
+    enabled: true
+    hostName: "cds.local.com"
+    ingressClassName: "nginx"
+    tlsSecretName: "cds-tls"
+    # Rate limiting with an NGINX limit_req zone. The zone has to be defined in the ingress-nginx
+    # configuration, and the controller has to allow snippet annotations, which it does not by default.
     ratelimit:
+      enabled: false
       cds:
         zoneName: "customerDataService"
         burstLimit: 50
-    hostName: "cds.local.com"
-    ingressClassName: "nginx"

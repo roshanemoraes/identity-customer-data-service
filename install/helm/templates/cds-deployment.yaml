@@ -80,7 +80,7 @@ spec:
           {{- if $cds.digest }}
           image: "{{ $repository }}@{{ $cds.digest }}"
           {{- else }}
-          image: "{{ $repository }}:{{ required "Set cloud.deployment.cds.digest or cloud.deployment.cds.tag" $cds.tag }}"
+          image: "{{ $repository }}:{{ $cds.tag | default $.Chart.AppVersion }}"
           {{- end }}
           livenessProbe:
             httpGet:

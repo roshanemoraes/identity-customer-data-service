@@ -19,22 +19,21 @@ This chart deploys the Customer Data Service (CDS) on Kubernetes.
 
 ## Prerequisites
 
-- The CDS image, set with `cloud.deployment.cds.dockerRegistry` and `imageName`, and with `digest` or `tag`.
+- The CDS image. The chart pulls `wso2/customer-data-directory` with the appVersion of the chart as
+  its tag. To pull another, set `cloud.deployment.cds.dockerRegistry`, `imageName`, and `digest` or `tag`.
   The chart pulls the image by digest when it is set, and by tag otherwise.
 - A PostgreSQL database, with the tables of `dbscripts/postgres.sql` created. More than one replica needs
   PostgreSQL, as SQLite is not shared storage.
 - A secret named `customer-data-service-keys` in the release namespace, with the TLS files that
   `cloud.deployment.cds.tls` names: `server_cert`, `server_key` and `trust_store`, and `client_trust_store`
   when `cloud.deployment.cds.config.sync.requireClientCert` is true.
-- A TLS secret named `iam-cloud-tls` for the ingress host, and the NGINX ingress controller.
+- The NGINX ingress controller, and a TLS secret for the ingress host, named `cds-tls` or as
+  `cloud.ingress.tlsSecretName` sets. Set `cloud.ingress.enabled` to false to expose CDS another way.
 
 ## Install
 
 ```bash
 helm install cds ./install/helm --namespace cds --create-namespace \
-  --set cloud.deployment.cds.dockerRegistry=<registry> \
-  --set cloud.deployment.cds.imageName=<image> \
-  --set cloud.deployment.cds.digest=<sha256:digest> \
   --set cloud.deployment.cds.config.datasource.hostname=<postgres-host> \
   --set cloud.deployment.cds.config.identityServer.host=<identity-server-host> \
   --set cloud.ingress.hostName=<cds-host>
@@ -42,6 +41,16 @@ helm install cds ./install/helm --namespace cds --create-namespace \
 
 Set the credentials under `cloud.deployment.cds.secrets` from a values file that is kept out of version
 control, rather than with `--set`.
+
+`cloud.deployment.cds.config.serverUrl`, the public URL of CDS, defaults to `https://<cloud.ingress.hostName>`.
+
+Two settings are off by default:
+
+- `cloud.deployment.cds.config.identityServer.isSystemAppGrantEnabled`, which fetches tokens with the system
+  application grant, from the host `ADUISHostname` sets. A standard Identity Server does not support the grant.
+- `cloud.ingress.ratelimit.enabled`, a rate limit set with an NGINX `configuration-snippet` annotation. The
+  ingress-nginx controller rejects snippet annotations unless `allow-snippet-annotations` is on, and the
+  `limit_req` zone it names has to be defined in the controller configuration.
 
 The chart sets no AppArmor profile. When every node runs AppArmor, set `cloud.deployment.cds.appArmorProfile`
 to `RuntimeDefault`. A node without AppArmor rejects such a pod, and the deployment keeps creating new ones.
@@ -62,5 +71,5 @@ sync_url = "https://cds-service.<namespace>.svc:8901"
 
 ```bash
 helm lint install/helm
-helm template cds install/helm --set cloud.deployment.cds.imageName=<image> --set cloud.deployment.cds.tag=<tag>
+helm template cds install/helm
 ```

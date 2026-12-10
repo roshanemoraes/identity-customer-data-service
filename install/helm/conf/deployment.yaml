@@ -46,7 +46,7 @@ sync:
   require_client_cert: {{ .Values.cloud.deployment.cds.config.sync.requireClientCert }}
   client_trust_store: {{ .Values.cloud.deployment.cds.tls.client_trust_store | quote }}
 
-server_url: {{ .Values.cloud.deployment.cds.config.serverUrl | quote }}
+server_url: {{ .Values.cloud.deployment.cds.config.serverUrl | default (printf "https://%s" .Values.cloud.ingress.hostName) | quote }}
 
 application_identifier_type: {{ .Values.cloud.deployment.cds.config.applicationIdentifierType | quote }}
 
