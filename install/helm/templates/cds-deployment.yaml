@@ -28,11 +28,11 @@ metadata:
 spec:
   progressDeadlineSeconds: {{ .Values.cloud.deployment.cds.progressDeadlineSeconds }}
   replicas: {{ default 1 .Values.cloud.deployment.cds.replicas }}
-  minReadySeconds: {{ default 30 .Values.cloud.deployment.cds.minReadySeconds }}
+  minReadySeconds: {{ .Values.cloud.deployment.cds.minReadySeconds }}
   strategy:
     rollingUpdate:
-      maxSurge: {{ default 1 .Values.cloud.deployment.cds.strategy.rollingUpdate.maxSurge }}
-      maxUnavailable: {{ default 0 .Values.cloud.deployment.cds.strategy.rollingUpdate.maxUnavailable }}
+      maxSurge: {{ .Values.cloud.deployment.cds.strategy.rollingUpdate.maxSurge }}
+      maxUnavailable: {{ .Values.cloud.deployment.cds.strategy.rollingUpdate.maxUnavailable }}
     type: RollingUpdate
   selector:
     matchLabels:

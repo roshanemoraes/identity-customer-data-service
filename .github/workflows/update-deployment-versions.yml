@@ -70,7 +70,7 @@ jobs:
           # The release builder commits the version bump and then tags it, so the
           # release tag is the newest product tag reachable from the branch tip -
           # not necessarily the commit the release run was dispatched against.
-          TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' "origin/$BRANCH" 2>/dev/null || true)
+          TAG=$(git describe --tags --abbrev=0 --match 'v[0-9]*' --exclude '*-helm' "origin/$BRANCH" 2>/dev/null || true)
 
           if [ -z "$TAG" ]; then
             echo "❌ ERROR: No product tag found on branch: $BRANCH"

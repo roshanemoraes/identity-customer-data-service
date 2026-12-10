@@ -49,6 +49,7 @@ if ! [[ "${TAG_VERSION}" =~ ^([0-9]+)\.([0-9]+)\.([0-9]+)$ ]]; then
   exit 1
 fi
 NEW_TAG_VERSION="${BASH_REMATCH[1]}.${BASH_REMATCH[2]}.$((BASH_REMATCH[3] + 1))"
+RELEASE_SHA=$(git -C "${WORK_DIR}" rev-parse HEAD)
 
 echo "CURRENT_TAG_VERSION=${TAG_VERSION}" >> "${GITHUB_OUTPUT:-/dev/null}"
 
@@ -57,7 +58,7 @@ TAG_NAME="helm-identity-customer-data-service-${TAG}"
 echo "Release tag: ${TAG}"
 echo "Next chart version: ${NEW_TAG_VERSION}"
 
-gh release create --target main --title "${TAG_NAME}" -n "" "${TAG}"
+gh release create --target "${RELEASE_SHA}" --latest=false --title "${TAG_NAME}" -n "" "${TAG}"
 
 git -C "${WORK_DIR}" config user.email "${GIT_EMAIL}"
 git -C "${WORK_DIR}" config user.name "${GIT_USERNAME}"
