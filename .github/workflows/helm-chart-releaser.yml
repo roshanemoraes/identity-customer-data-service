@@ -117,6 +117,15 @@ jobs:
                 continue 2
               fi
 
+              # Also checked on every attempt: a rerun of an older release must not move the branch back from a
+              # newer release that was deployed in the meantime.
+              CURRENT=$(sed -nE "s#.*ref:[[:space:]]*[\"']?refs/tags/v([^[:space:]\"']*)-helm.*#\1#p" "$DEPLOY_FILE" | head -n 1)
+              if [ -n "$CURRENT" ] && [ "$CURRENT" != "$CHART_VERSION" ] &&
+                 [ "$(printf '%s\n%s\n' "$CURRENT" "$CHART_VERSION" | sort -V | tail -n 1)" = "$CURRENT" ]; then
+                echo "::notice::$BRANCH is on v${CURRENT}-helm, newer than $HELM_TAG. It stays there."
+                continue 2
+              fi
+
               sed -i -E "s#(ref:[[:space:]]*[\"']?refs/tags/)v[^[:space:]\"']*-helm#\1${HELM_TAG}#" "$DEPLOY_FILE"
               sed -i -E "s#^([[:space:]]*HELM_CHART_VERSION:).*#\1 '${HELM_TAG}'#" "$VARIABLES_FILE"
               if ! grep -qE "ref:[[:space:]]*[\"']?refs/tags/${HELM_TAG_RE}[\"']?[[:space:]]*$" "$DEPLOY_FILE" ||

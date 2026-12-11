@@ -49,7 +49,9 @@ Two settings are off by default:
 - `cloud.deployment.cds.config.identityServer.isSystemAppGrantEnabled`, which fetches tokens with the system
   application grant, from the host `ADUISHostname` sets. A standard Identity Server does not support the grant.
 - `cloud.ingress.ratelimit.enabled`, a rate limit set with an NGINX `configuration-snippet` annotation. The
-  ingress-nginx controller rejects snippet annotations unless `allow-snippet-annotations` is on. The
+  ingress-nginx controller rejects snippet annotations unless `allow-snippet-annotations` is on. From
+  ingress-nginx 1.12, the controller also rejects them unless `annotations-risk-level` is `Critical`, as
+  `configuration-snippet` is a Critical annotation and the default level is `High`. The
   annotation uses the `limit_req` zone that `cloud.ingress.ratelimit.cds.zoneName` names, `customerDataService`
   by default, and the chart does not create it. Define it in the controller's `http-snippet`, with the size
   and rate for your deployment, for example `limit_req_zone $binary_remote_addr zone=customerDataService:10m rate=250r/s;`.
